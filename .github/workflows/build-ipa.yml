@@ -1,0 +1,37 @@
+name: Build Super Ball IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_target:
+        description: "Minimum iOS version to try first (falls back to 12.0 if the build fails)"
+        default: "8.0"
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack source zip
+        run: |
+          mkdir src
+          unzip -q SuperBall.zip -d src
+          PROJ=$(dirname "$(find src -name project.yml | head -1)")
+          echo "PROJ=$PROJ" >> "$GITHUB_ENV"
+          ls "$PROJ"
+
+      - name: Build unsigned IPA
+        env:
+          DEPLOYMENT_TARGET: ${{ github.event.inputs.deployment_target || '8.0' }}
+        run: bash "$PROJ/build_ipa.sh"
+
+      - name: Show minimum iOS actually used
+        run: echo "Minimum iOS in this IPA = $(cat "$PROJ/min-ios-used.txt")"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SuperBall-unsigned-ipa
+          path: ${{ env.PROJ }}/SuperBall-unsigned.ipa
